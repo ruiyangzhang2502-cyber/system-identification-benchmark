@@ -1,0 +1,12 @@
+parameter,value
+N,10000
+sigma_e,0.5
+seed,2026
+noise_coef,0.6
+misg_p,5
+rls_p0,10000.0
+rml_p0,10000.0
+rml_p_noise0,100.0
+rml_warmup,100
+tail,1000
+theta_true,"[-1.5, 0.7, 1.0, 0.5]"
