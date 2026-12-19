@@ -1,61 +1,52 @@
-# System Identification Benchmark: RLS vs SG vs MISG vs RML
+# System identification under correlated noise
 
-A reproducible comparison of four online parameter-estimation algorithms for ARX systems under correlated noise, with generated figures, result tables, and a compiled technical report.
+How accurately can an online estimator recover a system's parameters when the noise is correlated over time? This Python benchmark compares four estimators on the same simulated ARX system under three noise models.
 
-## Overview
+[Technical report](report/report.pdf) · [Results CSV](results/tables/final_estimates.csv) · [Estimators](src/algorithms.py) · [Run locally](#run-locally)
 
-This project studies how correlated noise affects online system identification. The plant is an ARX(2,2) model
+## Key results
 
-```
-y_k = a1*y_{k-1} + a2*y_{k-2} + b1*u_{k-1} + b2*u_{k-2} + v_k
-```
+**Recursive maximum likelihood (RML) had the lowest error in all three scenarios.** Under ARMA noise, RML reduced the error by about 94% relative to recursive least squares (RLS), the next best estimator.
 
-with true parameters `a1=-1.5, a2=0.7, b1=1.0, b2=0.5`, identified from `N = 10,000` samples (seed `2026`) under three noise scenarios: AR, MA, and ARMA with coefficient `0.6`. The four estimators are:
+| Noise model | RML | RLS | MISG | SG |
+| --- | ---: | ---: | ---: | ---: |
+| Autoregressive (AR) | **0.0063** | 0.1270 | 0.5014 | 0.9546 |
+| Moving average (MA) | **0.0085** | 0.0688 | 0.4402 | 0.9459 |
+| Combined (ARMA) | **0.0134** | 0.2393 | 0.6201 | 1.0097 |
 
-- **RLS** — recursive least squares
-- **SG** — stochastic gradient (LMS-type)
-- **MISG** — multi-innovation stochastic gradient (innovation length `p = 5`)
-- **RML** — recursive maximum likelihood with an explicit noise model, designed for coloured noise
+The [error metric](src/metrics.py) is the root mean square of the Euclidean parameter error over the last 1,000 samples. Lower is better.
 
-Every algorithm sees the same input/output data and the same noise realisations per scenario. The comparison follows the classical RLS / SG / MISG / RML line of work in system identification.
+![RMS parameter error for the four estimators under AR, MA and ARMA noise](results/figures/fig6_final_error_rms.png)
 
-## Results
+[Parameter trajectories under ARMA noise](results/figures/fig4_traj_ARMA.png) · [Error over time](results/figures/fig5_error_norms.png)
 
-Final parameter error (RMS over the last 1,000 samples):
+## Approach
 
-| Noise | RLS | SG | MISG | RML |
-|---|---:|---:|---:|---:|
-| AR | 0.127 | 0.955 | 0.501 | **0.0063** |
-| MA | 0.0688 | 0.946 | 0.440 | **0.0085** |
-| ARMA | 0.239 | 1.010 | 0.620 | **0.0134** |
+The [simulator](src/simulation.py) generates 10,000 samples per scenario using the same input and white noise sequences. The second-order model follows
 
-RML, which models the noise explicitly, is one to two orders of magnitude more accurate under coloured noise. MISG clearly improves over plain SG but remains biased; RLS sits between SG and MISG. Full parameter trajectories and discussion are in `report/report.pdf` (source: `report/main.typ`).
-
-![Final parameter error by algorithm and noise scenario](results/figures/fig6_final_error_rms.png)
-![Estimate trajectories under ARMA noise](results/figures/fig4_traj_ARMA.png)
-
-## Repository layout
-
-```
-src/                  RLS / SG / MISG / RML implementations, simulation, metrics, plots
-run_all.py            one-command experiment driver
-report/               Typst report source, generated tables, compiled PDF
-results/figures/      result figures (PDF + PNG)
-results/tables/       final estimates, result JSON, estimate histories
+```math
+y_k = -a_1 y_{k-1} - a_2 y_{k-2} + b_1 u_{k-1} + b_2 u_{k-2} + w_k
 ```
 
-## Reproduce
+The true parameter vector is `(-1.5, 0.7, 1.0, 0.5)`. The [saved settings](results/tables/settings.csv) use seed 2026 and a noise coefficient of 0.6.
 
-Requires Python 3.10+ and the packages in `requirements.txt`:
+- **RML** receives the correct noise model family and starts estimating its coefficients after 100 samples. This prior knowledge matters when interpreting its advantage.
+- **RLS** fits the plant parameters recursively without an explicit noise model.
+- **Stochastic gradient (SG)** uses one innovation per update. **Multi-innovation SG (MISG)** uses five and reduces error relative to SG in every scenario.
+
+## Run locally
+
+From the repository root, use Python 3.10 or newer to regenerate the figures and tables in [results/](results/).
 
 ```bash
-pip install -r requirements.txt
-python run_all.py --skip-report     # experiments + figures + tables
-python run_all.py                   # additionally builds report/report.pdf (requires Typst >= 0.13)
+python -m pip install -r requirements.txt
+python run_all.py --skip-report
 ```
 
-Figure and table outputs are written under `results/`.
+To build the [Typst report](report/main.typ) in the same run, use `python run_all.py` instead. Install Typst 0.13 or newer and a Chinese font such as Microsoft YaHei or SimHei first. The build writes a separate PDF named `系统辨识_关键算法与对比报告.pdf` in [report/](report/).
 
 ## License
 
-Code: MIT. Figures and report: CC BY-NC-ND 4.0.
+[MIT](LICENSE) covers the code. The report and figures use CC BY-NC-ND 4.0.
+
+[Ruiyang Zhang](https://github.com/ruiyangzhang2502-cyber) · [Sparse recovery solvers](https://github.com/ruiyangzhang2502-cyber/sparse-recovery-solvers)
